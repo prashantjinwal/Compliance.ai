@@ -23,6 +23,7 @@ export async function GET(request: Request) {
   const rawLimit = Number.parseInt(searchParams.get("limit") ?? "10", 10);
   const rawSource = searchParams.get("source");
   const rawStatus = searchParams.get("status");
+  const rawJurisdiction = searchParams.get("jurisdiction")?.trim();
   const rawIds = searchParams.get("ids");
   const page = Number.isFinite(rawPage) ? rawPage : 1;
   const limit = Number.isFinite(rawLimit) ? rawLimit : 10;
@@ -62,7 +63,8 @@ export async function GET(request: Request) {
     page,
     limit,
     source,
-    status
+    status,
+    jurisdiction: rawJurisdiction || undefined
   });
 
   return NextResponse.json(regulations);

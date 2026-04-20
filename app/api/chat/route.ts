@@ -7,6 +7,11 @@ import { CHAT_QUERY_MADE, CHAT_STREAM_FAILED } from "@/lib/audit/actions";
 import { logAction } from "@/lib/audit/logger";
 import { buildRAGContext, retrieveRelevantChunks } from "@/lib/ai/rag";
 import { prisma } from "@/lib/db/prisma";
+import {
+  indiaAnalysisGuidance,
+  isIndiaCountry,
+  isIndiaJurisdiction
+} from "@/lib/utils/india-compliance";
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
 const CHAT_MODEL_CANDIDATES = ["gemini-2.5-flash", "gemini-2.5-flash-lite"] as const;
@@ -246,6 +251,10 @@ export async function POST(request: Request) {
     ])
   ];
   const userMessage = latestUserMessage.content;
+  const indiaFocused =
+    isIndiaCountry(organization.country) ||
+    attachedRegulations.some((regulation) => isIndiaJurisdiction(regulation.jurisdiction)) ||
+    relevantChunks.some((chunk) => isIndiaJurisdiction(chunk.regulation.jurisdiction));
   const systemPrompt = `You are ComplianceIQ's AI assistant. Answer compliance questions accurately using only the provided regulation context. Always cite your sources inline by naming the regulation title or source. If the answer isn't in the context, say so clearly.
 
 Organization context:
@@ -253,6 +262,8 @@ ${orgContext}
 
 REGULATION CONTEXT:
 ${[attachedContext, ragContext].filter(Boolean).join("\n\n") || "No regulation context was retrieved."}
+
+${indiaFocused ? `INDIA-SPECIFIC GUIDANCE:\n${indiaAnalysisGuidance()}` : ""}
 
 ${retrievalWarning}`;
   const encoder = new TextEncoder();

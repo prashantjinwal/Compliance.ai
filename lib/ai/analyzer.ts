@@ -6,6 +6,12 @@ import { logAction } from "@/lib/audit/logger";
 import { buildRAGContext, retrieveRelevantChunks } from "@/lib/ai/rag";
 import { prisma } from "@/lib/db/prisma";
 import { processAlertsForRisk } from "@/lib/jobs/alert-processor";
+import {
+  indiaAnalysisGuidance,
+  indiaRiskDepartments,
+  isIndiaCountry,
+  isIndiaJurisdiction
+} from "@/lib/utils/india-compliance";
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
 
@@ -168,8 +174,14 @@ export async function analyzeRegulation(params: {
   regulationId: string;
   organizationId: string;
   forceReanalysis?: boolean;
+  analysisContext?: string;
 }) {
-  const { regulationId, organizationId, forceReanalysis = false } = params;
+  const {
+    regulationId,
+    organizationId,
+    forceReanalysis = false,
+    analysisContext
+  } = params;
 
   try {
     const regulation = await prisma.regulation.findUnique({
@@ -276,22 +288,32 @@ export async function analyzeRegulation(params: {
         : "No comparable risks found.";
 
     const existingRiskCount = organization._count.riskItems;
+    const indiaFocused =
+      isIndiaCountry(organization.country) || isIndiaJurisdiction(regulation.jurisdiction);
+    const organizationContextBlock = [
+      `- Industry: ${organization.industry}`,
+      `- Company size: ${organization.size}`,
+      `- Country: ${organization.country}`,
+      `- Existing open risks: ${existingRiskCount}`
+    ].join("\n");
+    const supplementalContext = analysisContext?.trim()
+      ? `\nCOMPANY-SPECIFIC CONTEXT:\n${analysisContext.trim()}`
+      : "";
 
     const systemPrompt = `
 You are ComplianceIQ's regulatory risk analysis AI. You analyze regulations 
 and assess their impact on specific organizations.
 
 ORGANIZATION CONTEXT:
-- Industry: ${organization.industry}
-- Company size: ${organization.size}
-- Country: ${organization.country}
-- Existing open risks: ${existingRiskCount}
+${organizationContextBlock}${supplementalContext}
 
 RECENT COMPARABLE RISKS:
 ${similarRiskContext}
 
 RELATED REGULATIONS (for context):
 ${ragContext || "No related regulations retrieved."}
+
+${indiaFocused ? `INDIA-SPECIFIC GUIDANCE:\n${indiaAnalysisGuidance()}` : ""}
 
 YOUR JOB:
 Analyze the provided regulation and return a JSON object with this exact structure:
@@ -300,7 +322,7 @@ Analyze the provided regulation and return a JSON object with this exact structu
   "severity": "CRITICAL | HIGH | MEDIUM | LOW | INFORMATIONAL",
   "risk_score": 7.4,
   "confidence": 0.87,
-  "affected_departments": ["Legal", "IT", "Finance"],
+  "affected_departments": ["${indiaFocused ? indiaRiskDepartments.join('", "') : 'Legal", "IT", "Finance'}"],
   "deadline": "2025-03-15" | null,
   "key_requirements": [
     "Requirement 1 the org must meet",
@@ -389,7 +411,9 @@ Analyze this regulation for our ${organization.industry} organization.
                     title: risk.title,
                     severity: risk.severity,
                     score: risk.score
-                  }))
+                  })),
+                  analysis_context: analysisContext ?? null,
+                  india_focused: indiaFocused
                 } satisfies Prisma.InputJsonValue
               }
             })
@@ -418,7 +442,9 @@ Analyze this regulation for our ${organization.industry} organization.
                     title: risk.title,
                     severity: risk.severity,
                     score: risk.score
-                  }))
+                  })),
+                  analysis_context: analysisContext ?? null,
+                  india_focused: indiaFocused
                 } satisfies Prisma.InputJsonValue
               }
             });
@@ -476,11 +502,13 @@ Analyze this regulation for our ${organization.industry} organization.
       manualReview: false,
       aiAnalysis: {
         ...normalized,
-        raw_response: analysis.raw,
-        rag_context: ragContext,
-        similar_risks: similarRisks.map((risk) => ({
-          id: risk.id,
-          title: risk.title,
+            raw_response: analysis.raw,
+            rag_context: ragContext,
+            analysis_context: analysisContext ?? null,
+            india_focused: indiaFocused,
+            similar_risks: similarRisks.map((risk) => ({
+              id: risk.id,
+              title: risk.title,
           severity: risk.severity,
           score: risk.score
         }))

@@ -407,15 +407,17 @@ export function ComplianceChat({
         </div>
       </aside>
 
-      <section className="flex min-w-0 flex-1 flex-col">
+      <section className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-4 lg:px-6">
-          <div>
+          <div className="min-w-0 flex-1">
             <p className="text-sm uppercase tracking-[0.24em] text-muted-foreground">
               AI Compliance Assistant
             </p>
-            <h2 className="mt-1 text-2xl font-semibold tracking-tight">{activeThread.title}</h2>
+            <h2 className="mt-1 max-w-full break-words text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">
+              {activeThread.title}
+            </h2>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <Button onClick={createNewChat} size="sm" variant="outline" className="lg:hidden">
               New chat
             </Button>
@@ -433,7 +435,7 @@ export function ComplianceChat({
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-4 py-6 lg:px-6">
+        <div className="flex-1 overflow-x-hidden overflow-y-auto px-4 py-6 lg:px-6">
           <div className="mx-auto flex h-full w-full max-w-5xl flex-col gap-6">
             {attachedRegulation ? (
               <Card className="border-cyan-200 bg-cyan-50/80 p-4">
@@ -498,24 +500,26 @@ export function ComplianceChat({
                     <div
                       key={message.id}
                       className={cn(
-                        "flex",
+                        "flex min-w-0",
                         isAssistant ? "justify-start" : "justify-end"
                       )}
                     >
                       <div
                         className={cn(
-                          "max-w-[90%] rounded-[1.75rem] px-5 py-4 shadow-sm md:max-w-[80%]",
+                          "min-w-0 max-w-[90%] rounded-[1.75rem] px-5 py-4 shadow-sm md:max-w-[80%]",
                           isAssistant
                             ? "border bg-white text-foreground"
                             : "bg-slate-900 text-white"
                         )}
                       >
                         {isAssistant ? (
-                          <div className="prose prose-sm max-w-none prose-headings:mt-0 prose-p:my-2 prose-ul:my-2">
+                          <div className="prose prose-sm max-w-none break-words prose-headings:mt-0 prose-p:my-2 prose-ul:my-2 [overflow-wrap:anywhere]">
                             <ReactMarkdown>{message.content}</ReactMarkdown>
                           </div>
                         ) : (
-                          <p className="whitespace-pre-wrap text-sm leading-6">{message.content}</p>
+                          <p className="whitespace-pre-wrap break-words text-sm leading-6 [overflow-wrap:anywhere]">
+                            {message.content}
+                          </p>
                         )}
 
                         {isAssistant && message.sourceIds && message.sourceIds.length > 0 ? (
@@ -523,14 +527,14 @@ export function ComplianceChat({
                             <p className="text-xs font-semibold uppercase tracking-[0.24em] text-muted-foreground">
                               Sources used
                             </p>
-                            <div className="flex flex-wrap gap-2">
+                            <div className="flex flex-wrap gap-2 overflow-hidden">
                               {message.sourceIds.map((sourceId) => {
                                 const citation = citationMap[sourceId];
 
                                 return (
                                   <button
                                     key={sourceId}
-                                    className="inline-flex items-center rounded-full border border-border/70 bg-slate-900/5 px-3 py-1 text-xs font-medium transition hover:bg-slate-900/10"
+                                    className="max-w-full rounded-full border border-border/70 bg-slate-900/5 px-3 py-1 text-left text-xs font-medium whitespace-normal break-words transition hover:bg-slate-900/10 [overflow-wrap:anywhere]"
                                     onClick={() => setSelectedCitationId(sourceId)}
                                     type="button"
                                   >

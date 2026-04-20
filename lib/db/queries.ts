@@ -381,6 +381,7 @@ export async function listRegulationsFeed(
     limit?: number;
     source?: string;
     status?: string;
+    jurisdiction?: string;
   }
 ) {
   const page = Math.max(filters.page ?? 1, 1);
@@ -396,6 +397,13 @@ export async function listRegulationsFeed(
 
   if (filters.status) {
     where.status = filters.status as never;
+  }
+
+  if (filters.jurisdiction) {
+    where.jurisdiction = {
+      contains: filters.jurisdiction,
+      mode: "insensitive"
+    };
   }
 
   const [items, total] = await prisma.$transaction([
